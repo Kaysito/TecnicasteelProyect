@@ -1,64 +1,166 @@
-import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
+import { Package, CheckCircle, AlertTriangle, Wrench, Hand, TrendingUp } from 'lucide-react'
+import api from '../services/api'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const COLORS = ['#f97316', '#2563eb', '#10b981', '#ef4444', '#8b5cf6']
 
 export default function Dashboard() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [data, setData] = useState({ resumen: {}, categorias: [], alertas: [], top_herramientas: [] })
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const token = localStorage.getItem('token');
-        const res = await axios.get(`${API_URL}/dashboard/resumen`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setData(res.data.data);
-      } catch (err) {
-        setError(err.response?.data?.message || 'Error al cargar el dashboard');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+  useEffect(() => { fetchDashboard() }, [])
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-amber-500"></div>
-      </div>
-    );
+  async function fetchDashboard() {
+    try {
+      setLoading(true)
+      const res = await api.get('/dashboard')
+      setData(res.data.data || res.data)
+      setError(null)
+    } catch (err) { setError('No se pudo cargar el dashboard') }
+    finally { setLoading(false) }
   }
 
-  if (error) {
-    return <p className="text-red-600 bg-red-50 p-4 rounded-lg">{error}</p>;
-  }
+  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin h-10 w-10 border-4 border-orange-500 border-t-transparent rounded-full" /></div>
+  if (error) return (
+    <div className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 p-6 max-w-xl rounded-lg">
+      <p className="font-bold">{error}</p>
+      <button onClick={fetchDashboard} className="mt-4 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition">Reintentar</button>
+    </div>
+  )
 
-  const cards = [
-    { titulo: 'Herramientas disponibles', valor: data?.herramientas ?? 0, icono: '🔧' },
-    { titulo: 'Préstamos activos', valor: data?.prestamosActivos ?? 0, icono: '📋' },
-    { titulo: 'Empleados registrados', valor: data?.empleados ?? 0, icono: '👷' },
-  ];
+  const { resumen, categorias, alertas, top_herramientas } = data
+  const pieData = [
+    { name: 'Disponibles', value: resumen.disponibles || 0 },
+    { name: 'Prestadas', value: resumen.prestadas || 0 },
+    { name: 'Mantenimiento', value: resumen.mantenimiento || 0 }
+  ]
+
+  const metricas = [
+    { label: 'Total Activos', valor: resumen.total || 0, color: 'bg-blue-500', icon: Package },
+    { label: 'Disponibles', valor: resumen.disponibles || 0, color: 'bg-green-500', icon: CheckCircle },
+    { label: 'En Préstamo', valor: resumen.prestadas || 0, color: 'bg-orange-500', icon: Hand },
+    { label: 'Vencidos', valor: resumen.vencidas || 0, color: 'bg-red-500', icon: AlertTriangle }
+  ]
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {cards.map((card) => (
-          <div key={card.titulo} className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-500 text-sm">{card.titulo}</p>
-                <p className="text-3xl font-bold">{card.valor}</p>
-              </div>
-              <span className="text-4xl">{card.icono}</span>
+    <div className="space-y-6 max-w-[1600px] p-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Dashboard</h2>
+          <p className="text-gray-600 dark:text-gray-400">Monitoreo en tiempo real - Tecnicasteel</p>
+        </div>
+        <button onClick={fetchDashboard} className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition flex items-center gap-2">
+          <TrendingUp className="w-4 h-4" /> Actualizar
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {metricas.map(m => (
+          <div key={m.label} className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 flex flex-col relative overflow-hidden rounded-xl shadow-sm">
+            <div className={`absolute left-0 top-0 bottom-0 w-1 ${m.color}`}></div>
+            <span className="text-sm text-gray-500 dark:text-gray-400 uppercase tracking-wider">{m.label}</span>
+            <div className="flex items-end justify-between mt-2">
+              <span className="text-4xl font-bold text-gray-900 dark:text-white">{m.valor}</span>
+              <m.icon className={`w-8 h-8 ${m.color.replace('bg-', 'text-')}`} />
             </div>
           </div>
         ))}
       </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-8 space-y-6">
+          <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 rounded-xl shadow-sm">
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Herramientas por Categoría</h3>
+            <div className="h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={categorias}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                  <XAxis dataKey="nombre" tick={{ fontSize: 12 }} stroke="#6b7280" />
+                  <YAxis allowDecimals={false} stroke="#6b7280" />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="total" name="Total" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="en_uso" name="En uso" fill="#f97316" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Link to="/prestamos/nuevo" className="bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300 p-6 rounded-xl hover:scale-[1.02] transition-transform flex flex-col border border-orange-200 dark:border-orange-800">
+              <Hand className="w-8 h-8 mb-4" />
+              <h4 className="text-lg font-bold leading-tight">Registrar Préstamo</h4>
+              <p className="text-xs opacity-80 uppercase mt-2">Registrar salida de herramientas</p>
+            </Link>
+            <Link to="/devoluciones/nueva" className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 p-6 rounded-xl hover:scale-[1.02] transition-transform flex flex-col border border-blue-200 dark:border-blue-800">
+              <CheckCircle className="w-8 h-8 mb-4" />
+              <h4 className="text-lg font-bold leading-tight">Registrar Devolución</h4>
+              <p className="text-xs opacity-80 uppercase mt-2">Procesar reingreso</p>
+            </Link>
+            <div className="bg-gray-50 dark:bg-gray-700/50 text-gray-700 dark:text-gray-300 p-6 rounded-xl border border-gray-200 dark:border-gray-600 flex flex-col">
+              <Wrench className="w-8 h-8 mb-4" />
+              <h4 className="text-lg font-bold leading-tight">{resumen.prestamos_hoy || 0} préstamos hoy</h4>
+              <p className="text-xs opacity-80 uppercase mt-2">Movimientos registrados</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-4 space-y-6">
+          <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 rounded-xl shadow-sm">
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Distribución del Inventario</h3>
+            <div className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90} label>
+                    {pieData.map((entry, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50 flex justify-between items-center">
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2 uppercase tracking-wider">
+                <AlertTriangle className="w-4 h-4 text-red-500" /> Alertas ({alertas.length})
+              </h3>
+              <Link to="/alertas" className="text-sm text-orange-600 hover:underline">Ver todas</Link>
+            </div>
+            <div className="divide-y divide-gray-200 dark:divide-gray-700 overflow-y-auto max-h-[280px]">
+              {alertas.length === 0 ? (
+                <div className="p-4 text-sm text-gray-500 dark:text-gray-400 text-center">Sin alertas pendientes</div>
+              ) : alertas.map(a => (
+                <div key={a.id_alerta} className="p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">{a.mensaje || 'Préstamo vencido'}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{a.empleado} - vence {new Date(a.fecha_devolucion_esperada).toLocaleDateString()}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 rounded-xl shadow-sm">
+        <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
+          <Wrench className="w-6 h-6 text-orange-500" /> Herramientas Más Utilizadas
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          {top_herramientas.length === 0 && <p className="text-gray-500 dark:text-gray-400 text-sm col-span-5 text-center">Sin datos aún</p>}
+          {top_herramientas.map((h, i) => (
+            <div key={i} className="bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 p-4 rounded-lg text-center">
+              <Wrench className="w-8 h-8 text-orange-500 mx-auto mb-2" />
+              <p className="font-semibold text-gray-900 dark:text-white text-sm truncate" title={h.nombre}>{h.nombre}</p>
+              <p className="text-2xl font-bold text-orange-600 mt-1">{h.veces_prestada}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">préstamos</p>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
-  );
+  )
 }

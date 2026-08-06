@@ -57,14 +57,6 @@ const Prestamo = {
   },
 
   async marcarVencidos() {
-    const [rows] = await pool.query(
-      `UPDATE prestamos SET estado = 'vencido'
-       WHERE estado = 'activo' AND fecha_devolucion_esperada < NOW()`
-    )
-    return rows.affectedRows
-  },
-
-  async marcarVencidos() {
     const connection = await pool.getConnection()
     try {
       const [result] = await connection.query(

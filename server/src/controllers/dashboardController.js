@@ -9,7 +9,7 @@ exports.resumen = async (req, res) => {
     const [resumen] = await pool.query(`
       SELECT
         (SELECT COUNT(*) FROM herramientas WHERE estado = 'disponible') AS disponibles,
-        (SELECT COUNT(*) FROM herramientas WHERE estado = 'prestada') AS prestadas,
+        (SELECT COUNT(*) FROM prestamos WHERE estado = 'activo') AS prestadas,
         (SELECT COUNT(*) FROM herramientas WHERE estado = 'mantenimiento') AS mantenimiento,
         (SELECT COUNT(*) FROM prestamos WHERE estado = 'vencido') AS vencidas,
         (SELECT COUNT(*) FROM herramientas) AS total,
@@ -48,11 +48,22 @@ exports.resumen = async (req, res) => {
       LIMIT 5
     `)
 
+    const [prestamosRecientes] = await pool.query(`
+      SELECT p.id_prestamo, p.estado, p.fecha_prestamo, p.fecha_devolucion_esperada,
+             h.nombre AS herramienta_nombre, e.nombre AS empleado_nombre
+      FROM prestamos p
+      JOIN herramientas h ON p.id_herramienta = h.id_herramienta
+      JOIN empleados e ON p.id_empleado = e.id_empleado
+      ORDER BY p.fecha_prestamo DESC
+      LIMIT 8
+    `)
+
     success(res, {
       resumen: resumen[0],
       categorias,
       alertas,
-      top_herramientas: topHerramientas
+      top_herramientas: topHerramientas,
+      prestamos_recientes: prestamosRecientes
     })
   } catch (err) {
     error(res, 'Error al obtener resumen del dashboard', 500, err.message)

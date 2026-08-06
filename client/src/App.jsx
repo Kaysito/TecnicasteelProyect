@@ -53,7 +53,7 @@ export default function App() {
         <Route path="usuarios/nuevo" element={<RegistrarUsuario />} />
         <Route path="alertas" element={<Alertas />} />
         <Route path="incidencias" element={<Incidencias />} />
-        <Route path="mantenimiento" element={<Mantenimiento />} />
+        <Route path="mantenimientos" element={<Mantenimiento />} />
         <Route path="reportes" element={<Reportes />} />
         <Route path="historial" element={<Historial />} />
         <Route path="categorias" element={<Categorias />} />

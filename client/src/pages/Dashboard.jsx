@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
-import { Package, CheckCircle, AlertTriangle, Wrench, Hand, TrendingUp } from 'lucide-react'
+import { Package, CheckCircle, AlertTriangle, Wrench, Hand, TrendingUp, ClipboardList } from 'lucide-react'
 import api from '../services/api'
 
 const COLORS = ['#f97316', '#2563eb', '#10b981', '#ef4444', '#8b5cf6']
@@ -9,7 +9,7 @@ const COLORS = ['#f97316', '#2563eb', '#10b981', '#ef4444', '#8b5cf6']
 export default function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [data, setData] = useState({ resumen: {}, categorias: [], alertas: [], top_herramientas: [] })
+  const [data, setData] = useState({ resumen: {}, categorias: [], alertas: [], top_herramientas: [], prestamos_recientes: [] })
 
   useEffect(() => { fetchDashboard() }, [])
 
@@ -25,18 +25,25 @@ export default function Dashboard() {
 
   if (loading) return <div className="flex justify-center py-12"><div className="animate-spin h-10 w-10 border-4 border-orange-500 border-t-transparent rounded-full" /></div>
   if (error) return (
-    <div className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 p-6 max-w-xl rounded-lg">
+    <div className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 p-6 max-w-xl rounded-lg animate-fade-in">
       <p className="font-bold">{error}</p>
       <button onClick={fetchDashboard} className="mt-4 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition">Reintentar</button>
     </div>
   )
 
-  const { resumen, categorias, alertas, top_herramientas } = data
+  const { resumen, categorias, alertas, top_herramientas, prestamos_recientes } = data
   const pieData = [
     { name: 'Disponibles', value: resumen.disponibles || 0 },
-    { name: 'Prestadas', value: resumen.prestadas || 0 },
+    { name: 'En préstamo', value: resumen.prestadas || 0 },
     { name: 'Mantenimiento', value: resumen.mantenimiento || 0 }
   ]
+
+  const estadoBadge = (estado) => {
+    if (estado === 'activo') return 'bg-yellow-100 text-yellow-800 border border-yellow-200'
+    if (estado === 'devuelto') return 'bg-green-100 text-green-800 border border-green-200'
+    if (estado === 'vencido') return 'bg-red-100 text-red-700 border border-red-200'
+    return 'bg-gray-100 text-gray-700 border border-gray-200'
+  }
 
   const metricas = [
     { label: 'Total Activos', valor: resumen.total || 0, color: 'bg-blue-500', icon: Package },
@@ -58,8 +65,8 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {metricas.map(m => (
-          <div key={m.label} className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 flex flex-col relative overflow-hidden rounded-xl shadow-sm">
+        {metricas.map((m, i) => (
+          <div key={m.label} className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 flex flex-col relative overflow-hidden rounded-xl shadow-sm animate-fade-in-up" style={{ animationDelay: `${i * 100}ms` }}>
             <div className={`absolute left-0 top-0 bottom-0 w-1 ${m.color}`}></div>
             <span className="text-sm text-gray-500 dark:text-gray-400 uppercase tracking-wider">{m.label}</span>
             <div className="flex items-end justify-between mt-2">
@@ -145,20 +152,49 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 rounded-xl shadow-sm">
-        <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
-          <Wrench className="w-6 h-6 text-orange-500" /> Herramientas Más Utilizadas
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          {top_herramientas.length === 0 && <p className="text-gray-500 dark:text-gray-400 text-sm col-span-5 text-center">Sin datos aún</p>}
-          {top_herramientas.map((h, i) => (
-            <div key={i} className="bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 p-4 rounded-lg text-center">
-              <Wrench className="w-8 h-8 text-orange-500 mx-auto mb-2" />
-              <p className="font-semibold text-gray-900 dark:text-white text-sm truncate" title={h.nombre}>{h.nombre}</p>
-              <p className="text-2xl font-bold text-orange-600 mt-1">{h.veces_prestada}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">préstamos</p>
-            </div>
-          ))}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50 flex justify-between items-center">
+            <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2 uppercase tracking-wider">
+              <ClipboardList className="w-4 h-4 text-orange-500" /> Préstamos Recientes
+            </h3>
+            <Link to="/historial" className="text-sm text-orange-600 hover:underline">Ver historial</Link>
+          </div>
+          <div className="divide-y divide-gray-200 dark:divide-gray-700 overflow-y-auto max-h-[300px]">
+            {prestamos_recientes.length === 0 ? (
+              <div className="p-4 text-sm text-gray-500 dark:text-gray-400 text-center">Aún no hay préstamos registrados</div>
+            ) : prestamos_recientes.map(p => (
+              <div key={p.id_prestamo} className="p-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${p.estado === 'activo' ? 'bg-yellow-100 text-yellow-700' : p.estado === 'devuelto' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                    <Wrench className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{p.herramienta_nombre}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{p.empleado_nombre} · {new Date(p.fecha_prestamo).toLocaleDateString()}</p>
+                  </div>
+                </div>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${estadoBadge(p.estado)}`}>{p.estado}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 rounded-xl shadow-sm">
+          <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
+            <Wrench className="w-6 h-6 text-orange-500" /> Herramientas Más Utilizadas
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+            {top_herramientas.length === 0 && <p className="text-gray-500 dark:text-gray-400 text-sm col-span-5 text-center">Sin datos aún</p>}
+            {top_herramientas.map((h, i) => (
+              <div key={i} className="bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 p-4 rounded-lg text-center hover:scale-[1.04] hover:shadow-md transition-transform duration-200">
+                <Wrench className="w-8 h-8 text-orange-500 mx-auto mb-2" />
+                <p className="font-semibold text-gray-900 dark:text-white text-sm truncate" title={h.nombre}>{h.nombre}</p>
+                <p className="text-2xl font-bold text-orange-600 mt-1">{h.veces_prestada}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">préstamos</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

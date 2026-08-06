@@ -12,6 +12,8 @@ const reporteRoutes = require('./routes/reportes')
 const alertaRoutes = require('./routes/alertas')
 const categoriaRoutes = require('./routes/categorias')
 const dashboardRoutes = require('./routes/dashboard')
+const mantenimientoRoutes = require('./routes/mantenimientos')
+const incidenciaRoutes = require('./routes/incidencias')
 
 const app = express()
 
@@ -42,6 +44,8 @@ app.use('/api/reportes', reporteRoutes)
 app.use('/api/alertas', alertaRoutes)
 app.use('/api/categorias', categoriaRoutes)
 app.use('/api/dashboard', dashboardRoutes)
+app.use('/api/mantenimientos', mantenimientoRoutes)
+app.use('/api/incidencias', incidenciaRoutes)
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', version: '1.0.0' })

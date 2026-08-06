@@ -2,7 +2,7 @@ const pool = require('../config/database')
 
 const Herramienta = {
   async findAll(filtros = {}) {
-    let sql = `SELECT h.*, c.nombre AS categoria_nombre
+    let sql = `SELECT h.*, c.nombre AS categoria_nombre, c.plazo_devolucion AS plazo_devolucion
                FROM herramientas h
                JOIN categorias c ON h.id_categoria = c.id_categoria
                WHERE 1=1`
@@ -17,7 +17,7 @@ const Herramienta = {
 
   async findById(id) {
     const [rows] = await pool.query(
-      `SELECT h.*, c.nombre AS categoria_nombre
+      `SELECT h.*, c.nombre AS categoria_nombre, c.plazo_devolucion AS plazo_devolucion
        FROM herramientas h
        JOIN categorias c ON h.id_categoria = c.id_categoria
        WHERE h.id_herramienta = ?`, [id]

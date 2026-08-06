@@ -2,6 +2,15 @@ const pool = require('../config/database')
 const Prestamo = require('../models/Prestamo')
 const { success, error } = require('../utils/response')
 
+function normalizarFechaMySQL(valor) {
+  if (!valor) return null
+  const fecha = new Date(valor)
+  if (isNaN(fecha.getTime())) return valor
+
+  const pad = n => String(n).padStart(2, '0')
+  return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())} ${pad(fecha.getHours())}:${pad(fecha.getMinutes())}:${pad(fecha.getSeconds())}`
+}
+
 exports.listar = async (req, res) => {
   try {
     await Prestamo.marcarVencidos()
@@ -23,7 +32,7 @@ exports.obtener = async (req, res) => {
 }
 
 exports.crear = async (req, res) => {
-  const { id_herramienta, id_empleado, fecha_devolucion_esperada, notas } = req.body
+  const { id_herramienta, id_empleado, fecha_prestamo, fecha_devolucion_esperada, notas } = req.body
   const id_usuario_registro = req.user.id
 
   const connection = await pool.getConnection()
@@ -43,10 +52,13 @@ exports.crear = async (req, res) => {
     )
     if (empleados.length === 0) throw new Error('Empleado no encontrado o inactivo')
 
+    const fechaDevolucion = normalizarFechaMySQL(fecha_devolucion_esperada)
+    const fechaPrestamo = normalizarFechaMySQL(fecha_prestamo)
+
     const [result] = await connection.query(
-      `INSERT INTO prestamos (id_herramienta, id_empleado, id_usuario_registro, fecha_devolucion_esperada, notas)
-       VALUES (?, ?, ?, ?, ?)`,
-      [id_herramienta, id_empleado, id_usuario_registro, fecha_devolucion_esperada, notas || null]
+      `INSERT INTO prestamos (id_herramienta, id_empleado, id_usuario_registro, fecha_prestamo, fecha_devolucion_esperada, notas)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [id_herramienta, id_empleado, id_usuario_registro, fechaPrestamo, fechaDevolucion, notas || null]
     )
 
     const nuevoStock = herramientas[0].cantidad_disponible - 1
